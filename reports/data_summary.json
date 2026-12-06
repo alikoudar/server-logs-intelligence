@@ -1,0 +1,9 @@
+{
+  "requests": 10365152,
+  "unique_ips": 258606,
+  "clients_kept": 84521,
+  "requests_share_kept": 0.9428749332378339,
+  "minutes": 6754,
+  "start": "2019-01-22 03:56:00",
+  "end": "2019-01-26 20:29:00"
+}
