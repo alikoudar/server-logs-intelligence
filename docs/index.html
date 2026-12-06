@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyse intelligente de logs serveur · démo · Ali Koudar Mahamat</title>
+<meta name="description" content="Prévision de charge, profils de clients et détection d'anomalies à partir de 10 millions de lignes de logs Nginx, exécutés dans votre navigateur.">
+<style>
+@font-face{font-family:"JetBrains Mono";font-weight:400;font-display:swap;src:url(assets/vendor/fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:500;font-display:swap;src:url(assets/vendor/fonts/jetbrains-mono-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:700;font-display:swap;src:url(assets/vendor/fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(assets/vendor/fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(assets/vendor/fonts/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(assets/vendor/fonts/inter-latin-600-normal.woff2) format("woff2")}
+:root{--bg:#0a0e13;--panel:#0f151c;--panel2:#121a23;--line:#1e2a36;--text:#c9d4df;--muted:#6b7c8f;--dim:#435263;
+  --accent:#2dd4bf;--accent-d:#0f766e;--warn:#fbbf24;--bad:#f87171;--ok:#4ade80;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;--sans:Inter,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(circle at 85% 0%,rgba(45,212,191,.07),transparent 40%),linear-gradient(rgba(255,255,255,.012) 1px,transparent 1px) 0 0/100% 3px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1240px;margin:0 auto;padding:0 22px;position:relative;z-index:1}
+.bar{position:sticky;top:0;z-index:10;background:rgba(10,14,19,.86);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:14px;height:50px;font-family:var(--mono);font-size:13px}
+.dots{display:flex;gap:6px}.dots i{width:10px;height:10px;border-radius:50%;background:#2a3542}
+.path{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.path b{color:var(--accent);font-weight:500}
+.spacer{flex:1}
+.lang{display:flex;flex-shrink:0;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.lang button{background:none;border:0;color:var(--muted);font:inherit;padding:4px 10px;cursor:pointer}.lang button.on{background:var(--accent-d);color:#e6fffb}
+.gh{color:var(--text);border:1px solid var(--line);padding:4px 10px;border-radius:6px;white-space:nowrap;flex-shrink:0}
+header.hero{padding:60px 0 30px}
+.cmd{font-family:var(--mono);color:var(--muted);font-size:14px;min-height:22px}.cmd .p{color:var(--accent)}
+.caret{display:inline-block;width:8px;height:16px;background:var(--accent);vertical-align:-3px;margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+h1{font-family:var(--mono);font-weight:700;font-size:clamp(28px,4.4vw,44px);letter-spacing:-.02em;margin:18px 0 12px;color:#e8eef4}h1 .g{color:var(--accent)}
+.lead{max-width:800px;color:#9fb0c1;font-size:16.5px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:28px}
+.stat{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:14px 16px}
+.stat .v{font-family:var(--mono);font-size:24px;color:#e8eef4}.stat .k{font-size:12.5px;color:var(--muted)}.stat .h{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.4}
+section{padding:26px 0}
+.h2{font-family:var(--mono);font-size:13px;color:var(--accent);letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+h2{font-size:22px;color:#e8eef4;font-weight:600;margin-bottom:6px}
+.sub{color:var(--muted);max-width:860px;margin-bottom:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{padding:18px 20px}.card h3{font-size:15.5px;color:#e8eef4;margin-bottom:8px;font-weight:600}.card p,.card li{color:#9fb0c1;font-size:14.5px}.card ul{padding-left:18px}.card li{margin:5px 0}
+.card .n{font-family:var(--mono);color:var(--accent);font-size:12.5px}
+.controls{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;padding:14px;border-bottom:1px solid var(--line);font-size:13.5px}
+.ctl{display:flex;align-items:center;gap:8px;color:var(--muted)}
+select,button.btn,textarea{font-family:var(--mono);font-size:13px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px 11px}
+button.btn{cursor:pointer}button.btn:hover{border-color:#2d3e4f}button.primary{background:var(--accent-d);border-color:var(--accent-d);color:#eafffb}
+button.chip{font-family:var(--mono);font-size:12.5px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:20px;padding:5px 12px;cursor:pointer}
+button.chip.on{border-color:var(--accent);color:var(--accent)}
+input[type=range]{accent-color:var(--accent);width:170px}
+.val{font-family:var(--mono);color:var(--text);min-width:52px}
+canvas{display:block;width:100%}
+.readout{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
+.readout>div{padding:12px 14px;border-right:1px solid var(--line)}.readout>div:last-child{border:0}
+.readout .v{font-family:var(--mono);font-size:19px;color:#e8eef4}.readout .k{font-size:12px;color:var(--muted)}
+.legend{margin-top:14px;padding:16px 18px;border:1px dashed #27384a;border-radius:12px;background:rgba(15,21,28,.6)}
+.legend h3{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:500;margin-bottom:10px}
+.legend .lg{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.legend h4{font-size:13.5px;color:#e8eef4;font-weight:600;margin-bottom:4px}
+.legend p,.legend li{font-size:13.5px;color:#9fb0c1}.legend ul{padding-left:16px}.legend li{margin:3px 0}
+.key{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.grid2{display:grid;grid-template-columns:1.1fr 1fr}
+.left{padding:16px;border-right:1px solid var(--line)}.right{padding:16px}
+textarea{width:100%;height:150px;resize:vertical;line-height:1.4;font-size:11.5px;white-space:pre;overflow:auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
+.verdict{font-family:var(--mono);font-size:20px;margin:2px 0 4px}
+.hint{font-size:12.5px;color:var(--dim)}
+.gauge{position:relative;height:10px;background:#18222c;border-radius:5px;margin:8px 0 4px}
+.gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;transition:width .5s}
+.gauge b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--bad)}
+.zrow{display:grid;grid-template-columns:200px 1fr 70px;gap:10px;align-items:center;font-size:12.5px;margin:4px 0}
+.zrow .n{color:#aebdcc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.zrow .x{font-family:var(--mono);text-align:right;color:var(--muted)}
+.dv{position:relative;height:8px;background:#18222c;border-radius:4px}.dv::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#2d3e4f}
+.dv i{position:absolute;top:0;bottom:0;border-radius:3px;transition:all .4s}
+.tbl{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px}
+.tbl td,.tbl th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left}.tbl th{color:var(--muted);font-weight:500}
+.badge{display:inline-block;font-family:var(--mono);font-size:11.5px;padding:1px 8px;border-radius:4px}
+.badge.bad{background:rgba(248,113,113,.14);color:var(--bad)}.badge.ok{background:rgba(74,222,128,.08);color:#7dd39b}
+.gl{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 26px;margin-top:12px}
+.gl div{font-size:14px;color:#9fb0c1;padding:8px 0;border-bottom:1px solid var(--line)}.gl b{color:#e8eef4;font-weight:600}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.links a{font-family:var(--mono);font-size:13px;border:1px solid var(--line);padding:7px 12px;border-radius:7px;color:var(--text)}
+footer{padding:40px 0 50px;color:var(--dim);font-family:var(--mono);font-size:12.5px}
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s ease}.reveal.on{opacity:1;transform:none}
+.loading{position:fixed;inset:auto 18px 18px auto;z-index:20;background:var(--panel);border:1px solid var(--line);padding:10px 14px;border-radius:8px;font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.err{color:var(--bad);font-family:var(--mono);font-size:13px}
+@media (max-width:900px){.stats{grid-template-columns:1fr 1fr}.cols,.cols3,.grid2,.legend .lg,.gl{grid-template-columns:1fr}
+  .left{border-right:0;border-bottom:1px solid var(--line)}.readout{grid-template-columns:1fr 1fr}.zrow{grid-template-columns:130px 1fr 60px}}
+@media (max-width:520px){.dots{display:none}.path{font-size:12px}.bar .wrap{gap:8px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="bar"><div class="wrap">
+  <div class="dots"><i></i><i></i><i></i></div>
+  <div class="path">ali@koudar:<b>~/server-logs-intelligence</b></div>
+  <div class="spacer"></div>
+  <div class="lang"><button data-l="fr" class="on">FR</button><button data-l="en">EN</button></div>
+  <a class="gh" href="https://github.com/alikoudar/server-logs-intelligence" target="_blank" rel="noopener">GitHub ↗</a>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="cmd"><span class="p">$</span> <span id="typed"></span><span class="caret"></span></div>
+  <h1><span class="g">&gt;</span> <span data-i="title"></span></h1>
+  <p class="lead" data-i="lead"></p>
+  <div class="stats">
+    <div class="stat"><div class="v">10,4 M</div><div class="k" data-i="s1"></div><div class="h" data-i="s1h"></div></div>
+    <div class="stat"><div class="v" id="s-gain">–</div><div class="k" data-i="s2"></div><div class="h" data-i="s2h"></div></div>
+    <div class="stat"><div class="v">6</div><div class="k" data-i="s3"></div><div class="h" data-i="s3h"></div></div>
+    <div class="stat"><div class="v">18 h 22</div><div class="k" data-i="s4"></div><div class="h" data-i="s4h"></div></div>
+  </div>
+</div></header>
+
+<section class="reveal"><div class="wrap">
+  <div class="h2">00 · contexte</div>
+  <h2 data-i="ctx_t"></h2>
+  <p class="sub" data-i="ctx_s"></p>
+  <div class="cols3">
+    <div class="panel card"><div class="n">1 · régression</div><h3 data-i="q1_t"></h3><p data-i="q1"></p></div>
+    <div class="panel card"><div class="n">2 · clustering</div><h3 data-i="q2_t"></h3><p data-i="q2"></p></div>
+    <div class="panel card"><div class="n">3 · anomalies</div><h3 data-i="q3_t"></h3><p data-i="q3"></p></div>
+  </div>
+  <div class="panel card" style="margin-top:14px"><h3 data-i="data_t"></h3><p data-i="data"></p></div>
+</div></section>
+
+<section class="reveal"><div class="wrap">
+  <div class="h2">01 · prévision</div>
+  <h2 data-i="fc_t"></h2>
+  <p class="sub" data-i="fc_s"></p>
+  <div class="panel">
+    <div class="controls">
+      <label class="ctl"><span data-i="fc_now"></span><input type="range" id="fcT" min="0" max="10" value="130"><span class="val" id="fcTv">–</span></label>
+      <label class="ctl"><input type="checkbox" id="fcPers"> <span data-i="fc_pers"></span></label>
+    </div>
+    <canvas id="fcC" height="320"></canvas>
+    <div class="readout">
+      <div><div class="v" id="r1">–</div><div class="k" data-i="r1"></div></div>
+      <div><div class="v" id="r2">–</div><div class="k" data-i="r2"></div></div>
+      <div><div class="v" id="r3">–</div><div class="k" data-i="r3"></div></div>
+      <div><div class="v" id="r4">–</div><div class="k" data-i="r4"></div></div>
+    </div>
+  </div>
+  <div class="legend">
+    <h3 data-i="lg_t"></h3>
+    <div class="lg">
+      <div><h4 data-i="fl1_t"></h4><ul data-i="fl1"></ul></div>
+      <div><h4 data-i="fl2_t"></h4><ul data-i="fl2"></ul></div>
+      <div><h4 data-i="fl3_t"></h4><ul data-i="fl3"></ul></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="reveal"><div class="wrap">
+  <div class="h2">02 · profils et anomalies</div>
+  <h2 data-i="cl_t"></h2>
+  <p class="sub" data-i="cl_s"></p>
+  <div class="panel grid2">
+    <div class="left">
+      <div class="hint" data-i="cl_pick"></div>
+      <div class="chips" id="chips"></div>
+      <textarea id="logs" spellcheck="false"></textarea>
+      <div style="display:flex;gap:10px;margin-top:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn primary" id="analyse" data-i="cl_go"></button>
+        <span class="hint" id="parseinfo"></span>
+      </div>
+      <canvas id="map" height="300" style="margin-top:14px;border-top:1px solid var(--line);padding-top:6px"></canvas>
+      <div class="hint" data-i="map_l" style="margin-top:4px"></div>
+    </div>
+    <div class="right" id="res"><p class="hint" data-i="cl_empty"></p></div>
+  </div>
+  <div class="legend">
+    <h3 data-i="lg_t"></h3>
+    <div class="lg">
+      <div><h4 data-i="cl1_t"></h4><ul data-i="cl1"></ul></div>
+      <div><h4 data-i="cl2_t"></h4><ul data-i="cl2"></ul></div>
+      <div><h4 data-i="cl3_t"></h4><ul data-i="cl3"></ul></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="reveal"><div class="wrap">
+  <div class="h2">03 · incidents</div>
+  <h2 data-i="in_t"></h2>
+  <p class="sub" data-i="in_s"></p>
+  <div class="panel">
+    <div class="controls">
+      <label class="ctl"><span data-i="in_rate"></span><input type="range" id="inR" min="0.5" max="10" step="0.5" value="2"><span class="val" id="inRv">2 %</span></label>
+      <label class="ctl"><span data-i="in_min"></span><input type="range" id="inM" min="1" max="100" step="1" value="20"><span class="val" id="inMv">20</span></label>
+    </div>
+    <canvas id="inC" height="240"></canvas>
+    <div style="padding:6px 14px 14px"><table class="tbl" id="inTbl"></table></div>
+  </div>
+  <div class="legend">
+    <h3 data-i="lg_t"></h3>
+    <div class="lg">
+      <div><h4 data-i="il1_t"></h4><p data-i="il1"></p></div>
+      <div><h4 data-i="il2_t"></h4><p data-i="il2"></p></div>
+      <div><h4 data-i="il3_t"></h4><p data-i="il3"></p></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="reveal"><div class="wrap">
+  <div class="h2">04 · lexique</div>
+  <h2 data-i="gl_t"></h2>
+  <div class="gl" id="gl"></div>
+</div></section>
+
+<section class="reveal"><div class="wrap">
+  <div class="h2">05 · notes</div>
+  <h2 data-i="ab_t"></h2>
+  <div class="cols">
+    <div class="panel card"><h3 data-i="how_t"></h3><ul data-i="how"></ul></div>
+    <div class="panel card"><h3 data-i="lim_t"></h3><ul data-i="lim"></ul></div>
+  </div>
+  <div class="links">
+    <a href="https://github.com/alikoudar/server-logs-intelligence" target="_blank" rel="noopener">repo ↗</a>
+    <a href="https://github.com/alikoudar/server-logs-intelligence/tree/main/notebooks" target="_blank" rel="noopener">notebooks ↗</a>
+    <a href="https://github.com/alikoudar/server-logs-intelligence/blob/main/JOURNAL.md" target="_blank" rel="noopener" data-i="journal"></a>
+    <a href="https://www.kaggle.com/datasets/eliasdabbas/web-server-access-logs" target="_blank" rel="noopener">dataset ↗</a>
+  </div>
+</div></section>
+
+<footer><div class="wrap">Ali Koudar Mahamat · <span data-i="foot"></span> · <a href="https://github.com/alikoudar">github.com/alikoudar</a></div></footer>
+<div class="loading" id="loading">chargement des modèles…</div>
+
+<script src="assets/vendor/ort.wasm.min.js"></script>
+<script>
+const T={
+fr:{title:"Analyse intelligente de logs serveur",
+lead:"Dix millions de lignes de logs d'un vrai serveur web, transformées en trois outils pour une équipe d'exploitation : prévoir la charge, comprendre qui visite le site, et repérer ce qui sort de l'ordinaire. Les modèles tournent dans votre navigateur.",
+s1:"requêtes analysées",s1h:"5 jours de logs Nginx d'un site e-commerce (janvier 2019), 3,5 Go de texte brut.",
+s2:"d'erreur de prévision en moins",s2h:"Prévision à une heure, comparée à la méthode naïve « dans une heure, ce sera comme maintenant ».",
+s3:"profils de clients",s3h:"Trouvés sans étiquettes. Le groupe « robots » contient 83 % de robots déclarés, sans que le modèle ait vu le user-agent.",
+s4:"incident détecté",s4h:"94 minutes d'erreurs serveur le samedi soir, signalées dès la première minute.",
+ctx_t:"Pourquoi ce projet ?",ctx_s:"Chaque visite sur un site laisse une ligne dans un fichier journal (« log ») : qui a demandé quoi, quand, et ce que le serveur a répondu. Ces fichiers sont souvent gardés « au cas où » et jamais lus, alors qu'ils répondent à trois questions très concrètes.",
+q1_t:"Combien de requêtes dans une heure ?",q1:"Pour ajouter des serveurs avant le pic plutôt que pendant, et repérer un trafic qui s'écarte de la normale.",
+q2_t:"Qui visite le site ?",q2:"Des humains sur mobile ou sur ordinateur, des robots de moteurs de recherche, des applications, des outils automatiques… Les regrouper par comportement aide à décider quoi optimiser ou bloquer.",
+q3_t:"Qu'est-ce qui sort de l'ordinaire ?",q3:"Un client qui aspire le catalogue chaque nuit, un outil qui sonde le site, ou le serveur lui-même qui se met à échouer : une liste courte de choses à examiner.",
+data_t:"Les données",data:"Les vrais logs Nginx du site e-commerce iranien zanbil.ir, du mardi 22 au samedi 26 janvier 2019 (publiés sur Kaggle). 10 365 152 requêtes, 258 606 adresses IP. Les adresses visibles dans cette démo sont fictives (10.0.x.x) : les vraies ne sont jamais publiées.",
+fc_t:"Prévoir la charge une heure à l'avance",fc_s:"Le modèle (XGBoost) a appris sur les quatre premiers jours. Il est testé ici sur le samedi 26, qu'il n'a jamais vu. Déplacez le curseur : à chaque instant, le modèle ne connaît que le passé, et annonce le trafic de l'heure suivante.",
+fc_now:"il est",fc_pers:"afficher « comme maintenant »",
+r1:"prévision pour dans 1 h",r2:"fourchette 10 %–90 %",r3:"ce qui s'est vraiment passé",r4:"écart",
+lg_t:"Comment lire ce panneau",
+fl1_t:"Les courbes",fl1:["<span class='key' style='background:#c9d4df'></span>le trafic réel, en requêtes par tranche de 5 minutes","<span class='key' style='background:#2dd4bf'></span>la prévision faite <b>une heure avant</b>","<span class='key' style='background:rgba(45,212,191,.25);height:8px'></span>la fourchette où la vraie valeur devrait tomber 8 fois sur 10","<span class='key' style='background:#6b7c8f'></span>la méthode naïve : « dans une heure, ce sera comme maintenant »"],
+fl2_t:"Ce qu'il faut remarquer",fl2:["La montée du matin est bien anticipée, alors que la méthode naïve a toujours une heure de retard.","Le pic de la mi-journée est sous-estimé de 20 à 35 % : le samedi est le jour le plus chargé, plus que tout ce que le modèle a vu.","Les à-coups de 5 minutes ne sont pas prévisibles une heure à l'avance."],
+fl3_t:"Honnêtement",fl3:["Sur le samedi, l'erreur moyenne est de 1 371 requêtes par tranche (15,8 %), contre 2 022 (32,2 %) pour la méthode naïve.","La fourchette est trop étroite : la vraie valeur n'y tombe que 52 % du temps au lieu de 80 %. Moins d'une semaine d'historique, c'est peu pour estimer l'incertitude.","Les calculs sont refaits en direct dans votre navigateur à partir de la série brute."],
+cl_t:"Analyser un client",cl_s:"Choisissez un exemple réel ou collez vos propres lignes de log au format Nginx « combined ». La démo lit les lignes, calcule 18 mesures de comportement par adresse IP, puis applique les deux modèles : le profil (K-means) et le score d'anomalie (Isolation Forest).",
+cl_pick:"Exemples réels (adresses masquées) :",cl_go:"▶ analyser",cl_empty:"Choisissez un exemple ou collez des lignes, puis cliquez sur « analyser ».",
+map_l:"Carte de 3 000 clients réels (chaque point est un client, couleur = profil). L'étoile blanche est le client analysé.",
+cl_lines:"{n} lignes lues, {ip} adresse(s) IP",cl_bad:"{b} lignes ignorées (format non reconnu)",cl_few:"Attention : moins de 20 requêtes pour cette adresse. Les proportions sont peu fiables (le modèle a été entraîné sur des clients d'au moins 20 requêtes).",
+profile:"profil le plus proche",anom:"score d'anomalie",flag:"dans le 1 % le plus inhabituel",noflag:"comportement courant",thr:"seuil",
+zt:"ce qui le distingue (écart à la moyenne de tous les clients)",ipsel:"adresse analysée",
+cl1_t:"Le profil",cl1:["Le modèle cherche le groupe dont le client est le plus proche, parmi 6 profils trouvés sans étiquettes.","Les groupes décrivent des tendances, pas des catégories parfaites : le comportement des visiteurs est un continuum."],
+cl2_t:"Le score d'anomalie",cl2:["Plus il est élevé, plus le client est facile à isoler des autres, donc rare.","La barre rouge marque le seuil du 1 % le plus inhabituel.","<b>Rare ne veut pas dire malveillant</b> : Googlebot et les outils de surveillance sont signalés alors qu'ils sont légitimes."],
+cl3_t:"Les barres d'écart",cl3:["Chaque barre compare le client à la moyenne de tous les clients, en écarts-types.","Vers la droite : plus que la moyenne. Vers la gauche : moins.","Essayez « tâche nocturne » : 100 % de POST, 100 % la nuit, sur trois nuits."],
+in_t:"Détecter les incidents du serveur",in_s:"Le nombre de requêtes ne révèle pas toujours un problème. Le bon indicateur est le taux d'erreurs du serveur (codes 5xx) : la part des requêtes qu'il n'a pas réussi à traiter. Réglez la règle d'alerte et voyez ce qu'elle aurait signalé sur les cinq jours.",
+in_rate:"alerte si plus de",in_min:"et au moins (erreurs / min)",
+il1_t:"Le graphique",il1:"La courbe grise est le pourcentage de requêtes en erreur 5xx, minute par minute. Les points rouges sont les minutes qui déclenchent une alerte avec les réglages choisis.",
+il2_t:"Pourquoi deux réglages ?",il2:"Le pourcentage seul alerterait la nuit pour 1 erreur sur 30 requêtes. Le nombre minimum d'erreurs évite ces fausses alertes. Baisser les seuils alerte plus tôt, mais plus souvent pour rien.",
+il3_t:"Ce qu'on voit",il3:"Avec les réglages par défaut (2 % et 20 erreurs), l'incident du samedi 26 est signalé dès 18 h 22 et dure 94 minutes. Cinq alertes courtes l'ont précédé le même après-midi. Les logs d'accès ne disent pas pourquoi le serveur a échoué.",
+ep_start:"début",ep_end:"fin",ep_min:"minutes",ep_err:"erreurs 5xx",ep_none:"Aucune alerte avec ces réglages.",ep_n:"{n} épisode(s), {m} minute(s) en alerte",
+gl_t:"Petit lexique",
+gl:[["Log (journal d'accès)","Le fichier où le serveur écrit une ligne pour chaque requête reçue."],["Requête","Une demande faite au serveur : une page, une image, un formulaire envoyé…"],["Code de réponse","200 = OK, 3xx = redirection, 404 = introuvable, 5xx = le serveur a échoué."],["User-agent","Le nom que le logiciel client se donne (navigateur, robot…). Il est déclaratif : n'importe quel programme peut mentir."],["Régression","Prévoir un nombre (ici, le trafic dans une heure)."],["Clustering","Former des groupes de clients qui se ressemblent, sans qu'on dise au modèle quoi chercher."],["K-means","Une méthode de clustering : chaque client est rattaché au centre de groupe le plus proche."],["Isolation Forest","Un modèle qui mesure à quel point un client est facile à isoler des autres, donc rare."],["POST / HEAD","POST envoie des données (un formulaire) ; HEAD demande seulement si une page existe, sans la télécharger."],["Persistance","La prévision la plus simple : « dans une heure, ce sera comme maintenant »."]],
+ab_t:"Comment il a été construit, et ses limites",how_t:"Démarche",lim_t:"Limites (en toute honnêteté)",
+how:["Lecture des 3,5 Go de logs bruts avec une expression régulière, par blocs, vers Parquet. Aucune ligne illisible, 265 requêtes mal formées.","Deux tables : le trafic minute par minute, et un portrait de 84 521 clients (18 mesures de comportement chacun).","Prévision : 4 modèles comparés sur un découpage chronologique ; XGBoost retenu, avec une part de jugement (deux modèles étaient à égalité).","Profils : K-means à 6 groupes, stable d'une exécution à l'autre, vérifié avec les robots déclarés. Anomalies : Isolation Forest et une règle simple sur le taux d'erreurs."],
+lim:["Moins de cinq jours de données : peu pour apprendre les cycles hebdomadaires et estimer l'incertitude.","Une adresse IP n'est pas une personne : plusieurs personnes peuvent la partager, une personne peut en changer.","Les groupes se chevauchent (silhouette autour de 0,24) : ce sont des tendances utiles, pas des vérités.","Les logs d'accès ne disent pas pourquoi le serveur échoue : il faudrait les croiser avec les logs de l'application."],
+journal:"journal de travail ↗",foot:"Données : Web Server Access Logs (Kaggle, eliasdabbas)",
+ex:{mobiles_de_passage:"visiteur mobile",ordinateur:"visiteur sur ordinateur",habitues_mobiles:"habitué",robots:"robot d'indexation",appels_images:"appels d'images",en_erreur:"client en erreur",tache_nocturne:"tâche nocturne",surveillance:"outil de surveillance"}},
+en:{title:"Smart server log analysis",
+lead:"Ten million log lines from a real web server, turned into three tools for an operations team: forecast the load, understand who visits the site, and spot what is out of the ordinary. The models run in your browser.",
+s1:"requests analysed",s1h:"5 days of Nginx logs from an e-commerce site (January 2019), 3.5 GB of raw text.",
+s2:"less forecast error",s2h:"One-hour-ahead forecast, compared with the naive method \"in one hour it will be like now\".",
+s3:"client profiles",s3h:"Found without labels. The \"robots\" group is 83 % declared bots, although the model never saw the user-agent.",
+s4:"incident detected",s4h:"94 minutes of server errors on Saturday evening, flagged from the first minute.",
+ctx_t:"Why this project?",ctx_s:"Every visit to a website leaves a line in a log file: who asked for what, when, and what the server answered. These files are often kept \"just in case\" and never read, yet they answer three very practical questions.",
+q1_t:"How many requests in one hour?",q1:"To add servers before the peak rather than during it, and to notice traffic that departs from normal.",
+q2_t:"Who visits the site?",q2:"People on mobile or desktop, search-engine crawlers, apps, automated tools… Grouping them by behaviour helps decide what to optimise or block.",
+q3_t:"What is out of the ordinary?",q3:"A client scraping the catalogue every night, a tool probing the site, or the server itself starting to fail: a short list of things to look at.",
+data_t:"The data",data:"The real Nginx logs of the Iranian e-commerce site zanbil.ir, Tuesday 22 to Saturday 26 January 2019 (published on Kaggle). 10,365,152 requests, 258,606 IP addresses. Addresses shown in this demo are fake (10.0.x.x): real ones are never published.",
+fc_t:"Forecasting the load one hour ahead",fc_s:"The model (XGBoost) learned on the first four days. It is tested here on Saturday the 26th, which it never saw. Move the slider: at each moment the model only knows the past and announces the traffic of the next hour.",
+fc_now:"it is",fc_pers:"show \"like now\"",
+r1:"forecast for 1 h later",r2:"10 %–90 % range",r3:"what actually happened",r4:"error",
+lg_t:"How to read this panel",
+fl1_t:"The curves",fl1:["<span class='key' style='background:#c9d4df'></span>real traffic, requests per 5-minute slot","<span class='key' style='background:#2dd4bf'></span>the forecast made <b>one hour earlier</b>","<span class='key' style='background:rgba(45,212,191,.25);height:8px'></span>the range where the real value should fall 8 times out of 10","<span class='key' style='background:#6b7c8f'></span>the naive method: \"in one hour it will be like now\""],
+fl2_t:"What to notice",fl2:["The morning ramp is well anticipated, while the naive method is always one hour late.","The midday peak is under-estimated by 20 to 35 %: Saturday is the busiest day, busier than anything the model saw.","5-minute spikes cannot be forecast one hour ahead."],
+fl3_t:"Honestly",fl3:["On Saturday the mean error is 1,371 requests per slot (15.8 %), versus 2,022 (32.2 %) for the naive method.","The range is too narrow: the real value falls in it 52 % of the time instead of 80 %. Less than a week of history is little to estimate uncertainty.","The computations are redone live in your browser from the raw series."],
+cl_t:"Analyse a client",cl_s:"Pick a real example or paste your own Nginx \"combined\" log lines. The demo reads the lines, computes 18 behaviour measurements per IP address, then applies both models: the profile (K-means) and the anomaly score (Isolation Forest).",
+cl_pick:"Real examples (masked addresses):",cl_go:"▶ analyse",cl_empty:"Pick an example or paste lines, then click \"analyse\".",
+map_l:"Map of 3,000 real clients (each dot is a client, colour = profile). The white star is the analysed client.",
+cl_lines:"{n} lines read, {ip} IP address(es)",cl_bad:"{b} lines ignored (format not recognised)",cl_few:"Note: fewer than 20 requests for this address. Shares are unreliable (the model was trained on clients with at least 20 requests).",
+profile:"closest profile",anom:"anomaly score",flag:"in the most unusual 1 %",noflag:"common behaviour",thr:"threshold",
+zt:"what sets it apart (distance from the average client)",ipsel:"address analysed",
+cl1_t:"The profile",cl1:["The model finds the group the client is closest to, among 6 profiles found without labels.","Groups describe tendencies, not perfect categories: visitor behaviour is a continuum."],
+cl2_t:"The anomaly score",cl2:["The higher it is, the easier the client is to isolate from the others, so the rarer.","The red mark is the threshold of the most unusual 1 %.","<b>Rare does not mean malicious</b>: Googlebot and monitoring tools are flagged although they are legitimate."],
+cl3_t:"The deviation bars",cl3:["Each bar compares the client with the average of all clients, in standard deviations.","To the right: more than average. To the left: less.","Try \"night job\": 100 % POST, 100 % at night, over three nights."],
+in_t:"Detecting server incidents",in_s:"The number of requests does not always reveal a problem. The right indicator is the server error rate (5xx codes): the share of requests the server failed to handle. Tune the alert rule and see what it would have flagged over the five days.",
+in_rate:"alert if more than",in_min:"and at least (errors / min)",
+il1_t:"The chart",il1:"The grey curve is the share of requests ending in a 5xx error, minute by minute. Red dots are the minutes that raise an alert with the chosen settings.",
+il2_t:"Why two settings?",il2:"The percentage alone would alert at night for 1 error out of 30 requests. The minimum number of errors avoids those false alarms. Lower thresholds alert earlier, but more often for nothing.",
+il3_t:"What we see",il3:"With the default settings (2 % and 20 errors), Saturday's incident is flagged from 18:22 and lasts 94 minutes. Five short alerts preceded it the same afternoon. Access logs do not say why the server failed.",
+ep_start:"start",ep_end:"end",ep_min:"minutes",ep_err:"5xx errors",ep_none:"No alert with these settings.",ep_n:"{n} episode(s), {m} minute(s) on alert",
+gl_t:"Short glossary",
+gl:[["Log (access log)","The file where the server writes one line per request received."],["Request","Something asked of the server: a page, an image, a submitted form…"],["Status code","200 = OK, 3xx = redirect, 404 = not found, 5xx = the server failed."],["User-agent","The name the client software gives itself (browser, bot…). It is declarative: any program can lie."],["Regression","Predicting a number (here, traffic in one hour)."],["Clustering","Forming groups of similar clients, without telling the model what to look for."],["K-means","A clustering method: each client is attached to the nearest group centre."],["Isolation Forest","A model that measures how easy a client is to isolate from the others, hence how rare."],["POST / HEAD","POST sends data (a form); HEAD only asks whether a page exists, without downloading it."],["Persistence","The simplest forecast: \"in one hour it will be like now\"."]],
+ab_t:"How it was built, and its limits",how_t:"How",lim_t:"Limits (honestly)",
+how:["Read 3.5 GB of raw logs with a regular expression, in chunks, into Parquet. No unreadable line, 265 malformed requests.","Two tables: traffic minute by minute, and a portrait of 84,521 clients (18 behaviour measurements each).","Forecast: 4 models compared on a chronological split; XGBoost kept, partly a judgement call (two models were tied).","Profiles: 6-group K-means, stable across runs, checked against declared bots. Anomalies: Isolation Forest and a simple error-rate rule."],
+lim:["Less than five days of data: little to learn weekly cycles and estimate uncertainty.","An IP address is not a person: several people can share one, a person can change.","Groups overlap (silhouette around 0.24): useful tendencies, not truths.","Access logs do not say why the server fails: they should be crossed with application logs."],
+journal:"work journal ↗",foot:"Data: Web Server Access Logs (Kaggle, eliasdabbas)",
+ex:{mobiles_de_passage:"mobile visitor",ordinateur:"desktop visitor",habitues_mobiles:"regular",robots:"search crawler",appels_images:"image calls",en_erreur:"client in error",tache_nocturne:"night job",surveillance:"monitoring tool"}}};
+const PCOL={mobiles_de_passage:"#94a3b8",ordinateur:"#38bdf8",habitues_mobiles:"#2dd4bf",robots:"#a78bfa",appels_images:"#fbbf24",en_erreur:"#f87171"};
+const PNAME_EN={mobiles_de_passage:"Passing mobile visitors",ordinateur:"Desktop visitors",habitues_mobiles:"Regulars",robots:"Crawlers and automated tools",appels_images:"Direct image calls",en_erreur:"Clients in error"};
+const PDESC_EN={mobiles_de_passage:"The vast majority: a few minutes on the site from a phone, one page after another with all its images.",ordinateur:"Short but intense sessions (many images loaded per minute) from a desktop browser.",habitues_mobiles:"They come back over several days, often with several browsers: loyal customers, or several people behind one address (company network, mobile operator).",robots:"Present throughout the five days, at a regular pace, without images or referring page. Most declare themselves as bots (Google, Bing…).",appels_images:"They only request images, with parameters and no referring page: probably a mobile app or images shown on other sites.",en_erreur:"A large share of their requests ends in 4xx errors on a few URLs: broken links, old bookmarks, or programs probing missing pages."};
+const LBL_EN={n_requests:"number of requests",requests_per_active_min:"requests per active minute",span_hours:"presence span (h)",n_sections:"sections visited",n_user_agents:"different browsers",mean_bytes:"mean response size",gap_median_s:"median pause between requests (s)",share_static:"share of images / static files",share_query:"share of URLs with parameters",share_no_referer:"share without referring page",share_3xx:"share of redirects",share_4xx:"share of 4xx errors",share_post:"share of POST",share_head:"share of HEAD",share_night:"share at night (0–6 am)",ua_mobile:"mobile browser",path_diversity:"URL diversity",gap_cv:"irregular pace"};
+let L="fr";try{L=localStorage.getItem("logs-lang")||"fr"}catch(e){}
+const $=s=>document.querySelector(s);
+const dec=t=>L==="fr"?String(t).replace(".",","):String(t);
+const nf=n=>Math.round(n).toLocaleString("en").replace(/,/g,L==="fr"?" ":",");
+const fmt=(s,o)=>s.replace(/\{(\w+)\}/g,(_,k)=>o[k]);
+let META,SER,EX,S={},lastRes=null,curEx="tache_nocturne";
+
+function applyLang(){
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-i]").forEach(el=>{const v=T[L][el.dataset.i];if(v===undefined)return;
+    if(Array.isArray(v))el.innerHTML=v.map(x=>"<li>"+x+"</li>").join("");else el.innerHTML=v;});
+  document.querySelectorAll(".lang button").forEach(b=>b.classList.toggle("on",b.dataset.l===L));
+  $("#gl").innerHTML=T[L].gl.map(([k,d])=>`<div><b>${k}</b> : ${d}</div>`).join("");
+  document.title=L==="fr"?"Analyse intelligente de logs serveur · démo · Ali Koudar Mahamat":"Smart server log analysis · demo · Ali Koudar Mahamat";
+  if(META){$("#s-gain").textContent="−"+Math.round(100*META.forecast.gain)+" %";renderChips();drawFc();updFc();renderIncidents();if(lastRes)showResult(lastRes);drawMap(lastRes);}
+}
+document.querySelectorAll(".lang button").forEach(b=>b.onclick=()=>{L=b.dataset.l;try{localStorage.setItem("logs-lang",L)}catch(e){};applyLang()});
+(function(){const s="python analyse_logs.py access.log --forecast 1h --profiles --anomalies";let i=0;const el=$("#typed");
+ const t=()=>{el.textContent=s.slice(0,++i);if(i<s.length)setTimeout(t,26+Math.random()*40)};setTimeout(t,350)})();
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("on");io.unobserve(e.target)}}),{threshold:.08});
+document.querySelectorAll(".reveal").forEach(e=>io.observe(e));
+
+// ---------- canvas helpers ----------
+function setupCanvas(c){const r=window.devicePixelRatio||1;if(!c.dataset.h)c.dataset.h=c.getAttribute("height");const w=c.clientWidth,h=+c.dataset.h;c.width=w*r;c.height=h*r;c.style.height=h+"px";
+  const x=c.getContext("2d");x.setTransform(r,0,0,r,0,0);return{x,w,h};}
+const parseTs=s=>{const [d,t]=s.split(" ");const [Y,M,D]=d.split("-").map(Number);const [h,m,sec]=t.split(":").map(Number);return Date.UTC(Y,M-1,D,h,m,sec||0)/1000};
+const hhmm=sec=>{const d=new Date(sec*1000);return String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0")};
+
+// ---------- 1. forecast ----------
+let FC=null;
+function fcFeatures(vals,i,t0){
+  const lag=k=>vals[i-k];let m=0;for(let k=0;k<12;k++)m+=vals[i-k];m/=12;
+  const sec=t0+i*300;const d=new Date(sec*1000);const mod=d.getUTCHours()*60+d.getUTCMinutes();
+  const a=2*Math.PI*mod/1440,at=2*Math.PI*((mod+60)%1440)/1440;
+  const f={lag_0:lag(0),lag_1:lag(1),lag_2:lag(2),lag_3:lag(3),lag_6:lag(6),lag_12:lag(12),mean_1h:m,trend_1h:vals[i]-vals[i-12],
+    tod_sin:Math.sin(a),tod_cos:Math.cos(a),target_tod_sin:Math.sin(at),target_tod_cos:Math.cos(at)};
+  return META.forecast.features.map(k=>f[k]);
+}
+async function buildForecast(){
+  const s=SER.five_min,vals=s.values,t0=parseTs(s.start),H=META.forecast.horizon,test0=parseTs(META.forecast.test_start);
+  const idx=[];for(let i=12;i+H<vals.length;i++){if(t0+i*300>=test0)idx.push(i)}
+  const nf_=META.forecast.features.length,X=new Float32Array(idx.length*nf_);
+  idx.forEach((i,j)=>X.set(fcFeatures(vals,i,t0),j*nf_));
+  const run=async k=>(await S[k].run({input:new ort.Tensor("float32",X,[idx.length,nf_])}))[S[k].outputNames[0]].data;
+  const [p,lo,hi]=[await run("fc"),await run("q10"),await run("q90")];
+  FC={t:idx.map(i=>t0+(i+H)*300),now:idx.map(i=>t0+i*300),real:idx.map(i=>vals[i+H]),pred:Array.from(p),lo:Array.from(lo),hi:Array.from(hi),pers:idx.map(i=>vals[i])};
+  const sl=$("#fcT");sl.max=FC.t.length-1;const k8=FC.now.findIndex(t=>hhmm(t)==="08:00");sl.value=k8>0?k8:0;
+}
+function drawFc(){
+  if(!FC)return;const c=$("#fcC"),{x,w,h}=setupCanvas(c),pad={l:52,r:14,t:16,b:26};
+  const n=FC.t.length,max=Math.max(...FC.real,...FC.hi)*1.05;
+  const X=i=>pad.l+(w-pad.l-pad.r)*i/(n-1),Y=v=>pad.t+(h-pad.t-pad.b)*(1-v/max);
+  x.clearRect(0,0,w,h);x.font="11px JetBrains Mono, monospace";x.fillStyle="#435263";x.strokeStyle="#1e2a36";x.lineWidth=1;
+  for(let v=0;v<=max;v+=5000){x.beginPath();x.moveTo(pad.l,Y(v));x.lineTo(w-pad.r,Y(v));x.stroke();x.fillText(nf(v),4,Y(v)+4)}
+  for(let i=0;i<n;i++){const d=new Date(FC.t[i]*1000);if(d.getUTCMinutes()===0&&d.getUTCHours()%2===0)x.fillText(String(d.getUTCHours()).padStart(2,"0")+"h",X(i)-10,h-8)}
+  // incident band
+  const a=FC.t.findIndex(t=>hhmm(t)>="18:22"),b=FC.t.findIndex(t=>hhmm(t)>="19:55");
+  if(a>0){x.fillStyle="rgba(248,113,113,.07)";x.fillRect(X(a),pad.t,X(b>0?b:n-1)-X(a),h-pad.t-pad.b)}
+  x.fillStyle="rgba(45,212,191,.16)";x.beginPath();FC.hi.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));
+  for(let i=n-1;i>=0;i--)x.lineTo(X(i),Y(FC.lo[i]));x.closePath();x.fill();
+  const line=(arr,col,lw,dash)=>{x.strokeStyle=col;x.lineWidth=lw;x.setLineDash(dash||[]);x.beginPath();arr.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.stroke();x.setLineDash([])};
+  if($("#fcPers").checked)line(FC.pers.map((v,i)=>v),"#6b7c8f",1,[4,3]);
+  line(FC.real,"#c9d4df",1.1);line(FC.pred,"#2dd4bf",1.8);
+  FC._X=X;FC._Y=Y;FC._h=h;FC._pad=pad;
+  const k=+$("#fcT").value;x.strokeStyle="rgba(251,191,36,.6)";x.setLineDash([3,3]);x.beginPath();x.moveTo(X(k),pad.t);x.lineTo(X(k),h-pad.b);x.stroke();x.setLineDash([]);
+  x.fillStyle="#fbbf24";x.beginPath();x.arc(X(k),Y(FC.pred[k]),4,0,7);x.fill();x.fillStyle="#fff";x.beginPath();x.arc(X(k),Y(FC.real[k]),3,0,7);x.fill();
+}
+function updFc(){
+  if(!FC)return;const k=+$("#fcT").value;const now=hhmm(FC.now[k]),tgt=hhmm(FC.t[k]);
+  $("#fcTv").textContent=(L==="fr"?now.replace(":"," h "):now)+" → "+(L==="fr"?tgt.replace(":"," h "):tgt);
+  $("#r1").textContent=nf(FC.pred[k]);$("#r2").textContent=nf(FC.lo[k])+" – "+nf(FC.hi[k]);$("#r3").textContent=nf(FC.real[k]);
+  const e=(FC.pred[k]-FC.real[k])/FC.real[k]*100;$("#r4").textContent=(e>0?"+":"")+dec(e.toFixed(1))+" %";
+  $("#r4").style.color=Math.abs(e)<10?"var(--ok)":Math.abs(e)<25?"var(--warn)":"var(--bad)";drawFc();
+}
+$("#fcT").oninput=updFc;$("#fcPers").onchange=drawFc;window.addEventListener("resize",()=>{drawFc();renderIncidents();drawMap(lastRes)});
+
+// ---------- 2. log parsing + client features (same logic as src/slogs) ----------
+const LINE_RE=/^(\S+) \S+ \S+ \[([^\]]+)\] "([^"]*)" (\d{3}) (\S+) "([^"]*)" "([^"]*)"/;
+const REQ_RE=/^([A-Z]+) (\S+)(?: (HTTP\/[\d.]+))?$/;
+const STATIC_RE=/\.(?:css|js|png|jpe?g|gif|svg|ico|woff2?|ttf|webp|map)$|^\/image\/|^\/static\//i;
+const BOT_RE=/bot|crawl|spider|slurp|curl|wget|python|scrapy|headless|httpclient|java\/|go-http|okhttp|libwww|facebookexternalhit|bingpreview|ahrefs|semrush|mj12/i;
+const MOBILE_RE=/Mobile|Android|iPhone|iPad/i;
+const MON={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+function unq(s){try{return decodeURIComponent(s)}catch(e){return s}}
+function section(p){let seg=p.startsWith("/")&&p.length>1?p.split("/")[1]:p;seg=unq(seg).slice(0,40);return seg?"/"+seg:"/"}
+function parseLines(text){
+  const recs=[];let bad=0;
+  for(const line of text.split(/\r?\n/)){if(!line.trim())continue;const m=LINE_RE.exec(line);if(!m){bad++;continue}
+    const [,ip,time,req,status,bytes,ref,ua]=m;const r=REQ_RE.exec(req);let method,url;
+    if(r){method=r[1];url=r[2]}else{method="INVALID";url=req.slice(0,200)}
+    const qi=url.indexOf("?");const path=(qi<0?url:url.slice(0,qi)).slice(0,300);
+    const tm=/^(\d{2})\/(\w{3})\/(\d{4}):(\d{2}):(\d{2}):(\d{2})/.exec(time);if(!tm){bad++;continue}
+    const sec=Date.UTC(+tm[3],MON[tm[2]],+tm[1],+tm[4],+tm[5],+tm[6])/1000;
+    recs.push({ip,sec,hour:+tm[4],method,path,has_query:qi>=0,status:+status,bytes:bytes==="-"?0:+bytes,no_ref:ref==="-",ua,
+      is_static:STATIC_RE.test(path),section:section(path)});}
+  return{recs,bad};
+}
+function median(a){const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):NaN}
+function clientFeatures(rs){
+  rs=[...rs].sort((a,b)=>a.sec-b.sec);const n=rs.length,mean=f=>rs.reduce((s,r)=>s+(f(r)?1:0),0)/n;
+  const mins=new Set(rs.map(r=>Math.floor(r.sec/60)));const gaps=[];for(let i=1;i<n;i++)gaps.push(rs[i].sec-rs[i-1].sec);
+  let gm=gaps.length?gaps.reduce((a,b)=>a+b,0)/gaps.length:NaN,gs=NaN;
+  if(gaps.length>1){gs=Math.sqrt(gaps.reduce((a,b)=>a+(b-gm)**2,0)/(gaps.length-1))}
+  let cv=gs/gm;if(!isFinite(cv))cv=0;let gmed=median(gaps);if(!isFinite(gmed))gmed=0;
+  return{n_requests:n,requests_per_active_min:n/mins.size,span_hours:(rs[n-1].sec-rs[0].sec)/3600,
+    n_sections:new Set(rs.map(r=>r.section)).size,n_user_agents:new Set(rs.map(r=>r.ua)).size,
+    mean_bytes:rs.reduce((s,r)=>s+r.bytes,0)/n,gap_median_s:gmed,
+    share_static:mean(r=>r.is_static),share_query:mean(r=>r.has_query),share_no_referer:mean(r=>r.no_ref),
+    share_3xx:mean(r=>Math.floor(r.status/100)===3),share_4xx:mean(r=>Math.floor(r.status/100)===4),
+    share_post:mean(r=>r.method==="POST"),share_head:mean(r=>r.method==="HEAD"),share_night:mean(r=>r.hour<6),
+    ua_mobile:mean(r=>MOBILE_RE.test(r.ua)),ua_bot:mean(r=>BOT_RE.test(r.ua)),
+    path_diversity:new Set(rs.map(r=>r.path)).size/n,gap_cv:cv};
+}
+async function scoreClient(f){
+  const C=META.clusters,z=C.features.map((k,i)=>{let v=f[k];if(C.log_features.includes(k))v=Math.log1p(v);return(v-C.scaler_mean[i])/C.scaler_scale[i]});
+  let best=0,bd=1e18;C.centers.forEach((c,j)=>{const d=c.reduce((s,v,i)=>s+(v-z[i])**2,0);if(d<bd){bd=d;best=j}});
+  const out=await S.iso.run({input:new ort.Tensor("float32",Float32Array.from(z),[1,z.length])});
+  const decision=out.scores.data[0],score=-(decision+META.anomaly.offset);
+  const pc=C.pca_components.map(comp=>comp.reduce((s,v,i)=>s+v*(z[i]-C.pca_mean[i]),0));
+  return{z,cluster:best,profile:C.names[String(best)],score,flagged:score>=META.anomaly.threshold,pc};
+}
+async function analyse(){
+  const {recs,bad}=parseLines($("#logs").value);const by={};recs.forEach(r=>(by[r.ip]=by[r.ip]||[]).push(r));
+  const ips=Object.keys(by).sort((a,b)=>by[b].length-by[a].length);
+  let info=fmt(T[L].cl_lines,{n:recs.length,ip:ips.length});if(bad)info+=" · "+fmt(T[L].cl_bad,{b:bad});$("#parseinfo").textContent=info;
+  if(!ips.length){lastRes=null;$("#res").innerHTML=`<p class="err">${T[L].cl_bad.replace("{b}",bad)}</p>`;drawMap(null);return}
+  const ip=ips[0],f=clientFeatures(by[ip]),s=await scoreClient(f);lastRes={ip,f,...s};showResult(lastRes);drawMap(lastRes);
+}
+function showResult(r){
+  const C=META.clusters,key=r.profile,prof=C.profiles[key];
+  const name=L==="fr"?prof.label:PNAME_EN[key],desc=L==="fr"?prof.description:PDESC_EN[key];
+  const lo=0.3,hi=0.8,pos=v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100));
+  const lbl=k=>L==="fr"?C.labels_fr[k]:LBL_EN[k];
+  const fv=(k,v)=>k.startsWith("share")||k==="ua_mobile"||k==="path_diversity"?Math.round(v*100)+" %":v>=100?nf(v):dec((+v).toFixed(v<10?2:1));
+  const order=C.features.map((k,i)=>[k,r.z[i]]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,8);
+  $("#res").innerHTML=`<div class="hint">${T[L].ipsel} : <span style="font-family:var(--mono);color:var(--text)">${r.ip}</span></div>
+   <div class="hint" style="margin-top:12px">${T[L].profile}</div><div class="verdict" style="color:${PCOL[key]}">${name}</div><p style="font-size:13.5px;color:#9fb0c1">${desc}</p>
+   ${r.f.n_requests<20?`<p class="hint" style="color:var(--warn);margin-top:6px">${T[L].cl_few}</p>`:""}
+   <div class="hint" style="margin-top:14px">${T[L].anom} : <b style="font-family:var(--mono);color:var(--text)">${dec(r.score.toFixed(3))}</b>
+     <span class="badge ${r.flagged?"bad":"ok"}" style="margin-left:6px">${r.flagged?T[L].flag:T[L].noflag}</span></div>
+   <div class="gauge"><i style="width:${pos(r.score)}%;background:${r.flagged?"var(--bad)":"var(--accent)"}"></i><b style="left:${pos(META.anomaly.threshold)}%" title="${T[L].thr}"></b></div>
+   <div class="hint" style="margin:16px 0 6px">${T[L].zt}</div>
+   ${order.map(([k,z])=>{const w=Math.min(50,Math.abs(z)/4*50);return`<div class="zrow"><span class="n" title="${k}">${lbl(k)}</span><div class="dv"><i style="left:${z>=0?50:50-w}%;width:${w}%;background:${z>=0?"var(--accent)":"#64748b"}"></i></div><span class="x">${fv(k,r.f[k])}</span></div>`}).join("")}`;
+}
+function drawMap(r){
+  if(!META)return;const c=$("#map"),{x,w,h}=setupCanvas(c),P=META.clusters.points;
+  const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  if(r){x0=Math.min(x0,r.pc[0]);x1=Math.max(x1,r.pc[0]);y0=Math.min(y0,r.pc[1]);y1=Math.max(y1,r.pc[1])}
+  const X=v=>10+(w-20)*(v-x0)/(x1-x0),Y=v=>h-10-(h-20)*(v-y0)/(y1-y0);x.clearRect(0,0,w,h);
+  P.forEach(([a,b,k])=>{x.fillStyle=PCOL[META.clusters.names[String(k)]];x.globalAlpha=.45;x.fillRect(X(a)-1,Y(b)-1,2.2,2.2)});x.globalAlpha=1;
+  if(r){const cx=X(r.pc[0]),cy=Y(r.pc[1]);x.fillStyle="#fff";x.strokeStyle="#0a0e13";x.lineWidth=1.5;x.beginPath();
+    for(let i=0;i<10;i++){const rr=i%2?4:10,a=Math.PI/5*i-Math.PI/2;x.lineTo(cx+rr*Math.cos(a),cy+rr*Math.sin(a))}x.closePath();x.fill();x.stroke()}
+}
+function renderChips(){
+  const keys=["mobiles_de_passage","ordinateur","habitues_mobiles","robots","appels_images","en_erreur","tache_nocturne","surveillance"];
+  $("#chips").innerHTML=keys.map(k=>`<button class="chip ${k===curEx?"on":""}" data-k="${k}">${T[L].ex[k]}</button>`).join("");
+  $("#chips").querySelectorAll("button").forEach(b=>b.onclick=()=>{curEx=b.dataset.k;$("#logs").value=EX.lines[curEx].join("\n");renderChips();analyse()});
+}
+$("#analyse").onclick=analyse;
+
+// ---------- 3. incidents ----------
+function renderIncidents(){
+  if(!SER)return;const m=SER.minute,t0=parseTs(m.start),thr=+$("#inR").value/100,mn=+$("#inM").value;
+  $("#inRv").textContent=dec(thr*100)+" %";$("#inMv").textContent=mn;
+  const rate=m.requests.map((r,i)=>m.errors_5xx[i]/Math.max(r,1)),al=rate.map((v,i)=>v>thr&&m.errors_5xx[i]>=mn);
+  const c=$("#inC"),{x,w,h}=setupCanvas(c),pad={l:40,r:10,t:10,b:22},n=rate.length,top=Math.max(.06,...rate)*1.05;
+  const X=i=>pad.l+(w-pad.l-pad.r)*i/(n-1),Y=v=>pad.t+(h-pad.t-pad.b)*(1-v/top);x.clearRect(0,0,w,h);
+  x.font="11px JetBrains Mono, monospace";x.fillStyle="#435263";x.strokeStyle="#1e2a36";
+  for(let v=0;v<=top;v+=.02){x.beginPath();x.moveTo(pad.l,Y(v));x.lineTo(w-pad.r,Y(v));x.stroke();x.fillText(Math.round(v*100)+"%",4,Y(v)+4)}
+  for(let i=0;i<n;i++){const d=new Date((t0+i*60)*1000);if(d.getUTCHours()===0&&d.getUTCMinutes()===0){x.fillText(String(d.getUTCDate()).padStart(2,"0")+"/01",X(i)-14,h-6)}}
+  x.strokeStyle="#64748b";x.lineWidth=.6;x.beginPath();rate.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.stroke();
+  x.strokeStyle="rgba(248,113,113,.5)";x.setLineDash([3,3]);x.beginPath();x.moveTo(pad.l,Y(thr));x.lineTo(w-pad.r,Y(thr));x.stroke();x.setLineDash([]);
+  x.fillStyle="#f87171";al.forEach((a,i)=>{if(a){x.beginPath();x.arc(X(i),Y(rate[i]),2.2,0,7);x.fill()}});
+  const eps=[];let cur=null;al.forEach((a,i)=>{if(a){if(cur&&i===cur.e+1){cur.e=i;cur.err+=m.errors_5xx[i]}else{cur={s:i,e:i,err:m.errors_5xx[i]};eps.push(cur)}}});
+  const ts=i=>{const d=new Date((t0+i*60)*1000);return String(d.getUTCDate()).padStart(2,"0")+"/01 "+hhmm(t0+i*60)};
+  const tot=al.filter(Boolean).length;
+  $("#inTbl").innerHTML=eps.length?`<caption style="text-align:left;color:var(--muted);font-size:12.5px;padding:6px 0">${fmt(T[L].ep_n,{n:eps.length,m:tot})}</caption><tr><th>${T[L].ep_start}</th><th>${T[L].ep_end}</th><th>${T[L].ep_min}</th><th>${T[L].ep_err}</th></tr>`+
+    eps.sort((a,b)=>(b.e-b.s)-(a.e-a.s)).slice(0,8).map(e=>`<tr><td>${ts(e.s)}</td><td>${ts(e.e)}</td><td>${e.e-e.s+1}</td><td>${nf(e.err)}</td></tr>`).join(""):`<tr><td class="hint">${T[L].ep_none}</td></tr>`;
+}
+$("#inR").oninput=renderIncidents;$("#inM").oninput=renderIncidents;
+
+async function init(){
+  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=new URL("assets/vendor/",location.href).href;
+  [META,SER,EX]=await Promise.all(["meta","series","examples"].map(f=>fetch(`assets/${f}.json`).then(r=>r.json())));
+  const mk=f=>ort.InferenceSession.create(`assets/${f}.onnx`,{executionProviders:["wasm"]});
+  [S.fc,S.q10,S.q90,S.iso]=await Promise.all([mk("forecast_xgb"),mk("forecast_q10"),mk("forecast_q90"),mk("isolation_forest")]);
+  await buildForecast();$("#logs").value=EX.lines[curEx].join("\n");
+  $("#loading").remove();applyLang();await analyse();
+}
+applyLang();
+init().catch(e=>{$("#loading").textContent="⚠ "+e.message;console.error(e)});
+</script>
+</body>
+</html>

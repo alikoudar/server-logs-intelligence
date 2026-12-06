@@ -1,0 +1,12 @@
+# Correct MIME types for the in-browser model runtime
+AddType application/wasm .wasm
+AddType text/javascript .mjs
+AddType application/octet-stream .onnx
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/wasm application/octet-stream application/json text/javascript text/html text/css
+</IfModule>
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType application/wasm "access plus 30 days"
+  ExpiresByType application/octet-stream "access plus 7 days"
+</IfModule>
