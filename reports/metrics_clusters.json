@@ -1,0 +1,109 @@
+{
+  "k": 6,
+  "selection": [
+    {
+      "k": 2,
+      "inertie": 1331013.75,
+      "silhouette": 0.20356035232543945,
+      "davies_bouldin": 1.9588198931118599
+    },
+    {
+      "k": 3,
+      "inertie": 1163955.0,
+      "silhouette": 0.23871131241321564,
+      "davies_bouldin": 1.7443990007677737
+    },
+    {
+      "k": 4,
+      "inertie": 1068044.0,
+      "silhouette": 0.21793203055858612,
+      "davies_bouldin": 1.6347778994553908
+    },
+    {
+      "k": 5,
+      "inertie": 974291.1875,
+      "silhouette": 0.2274916023015976,
+      "davies_bouldin": 1.4246473196461138
+    },
+    {
+      "k": 6,
+      "inertie": 898232.625,
+      "silhouette": 0.23745371401309967,
+      "davies_bouldin": 1.2747538788124047
+    },
+    {
+      "k": 7,
+      "inertie": 843979.25,
+      "silhouette": 0.23536422848701477,
+      "davies_bouldin": 1.5721867458996626
+    },
+    {
+      "k": 8,
+      "inertie": 777380.0,
+      "silhouette": 0.258270263671875,
+      "davies_bouldin": 1.461560737789935
+    },
+    {
+      "k": 9,
+      "inertie": 731151.4375,
+      "silhouette": 0.2526021897792816,
+      "davies_bouldin": 1.3784520504673266
+    },
+    {
+      "k": 10,
+      "inertie": 687478.8125,
+      "silhouette": 0.2553528845310211,
+      "davies_bouldin": 1.2878731392404232
+    }
+  ],
+  "ari_other_seeds": [
+    0.9999828076055447,
+    0.999500538691528,
+    0.999500538691528
+  ],
+  "ari_vs_gmm": 0.40246299974296373,
+  "profiles": {
+    "ordinateur": {
+      "label": "Visiteurs sur ordinateur",
+      "description": "Des sessions courtes mais intenses (beaucoup d'images charg\u00e9es par minute), depuis un navigateur de bureau.",
+      "clients": 19460,
+      "pct_requests": 30.379005840760737,
+      "pct_declared_bots": 0.04167496042691538
+    },
+    "habitues_mobiles": {
+      "label": "Habitu\u00e9s",
+      "description": "Ils reviennent sur plusieurs jours, souvent avec plusieurs navigateurs : clients fid\u00e8les, ou plusieurs personnes derri\u00e8re la m\u00eame adresse (r\u00e9seau d'entreprise, op\u00e9rateur mobile).",
+      "clients": 10663,
+      "pct_requests": 32.376132221676734,
+      "pct_declared_bots": 0.2192657679816038
+    },
+    "mobiles_de_passage": {
+      "label": "Visiteurs mobiles de passage",
+      "description": "La grande majorit\u00e9 : quelques minutes sur le site depuis un t\u00e9l\u00e9phone, une page apr\u00e8s l'autre, avec toutes ses images.",
+      "clients": 50823,
+      "pct_requests": 27.354287436808313,
+      "pct_declared_bots": 0.2588330616228493
+    },
+    "en_erreur": {
+      "label": "Clients en erreur",
+      "description": "Une bonne part de leurs requ\u00eates finit en erreur 4xx sur un petit nombre d'URL : liens cass\u00e9s, anciens favoris, ou programmes qui sondent des pages inexistantes.",
+      "clients": 1157,
+      "pct_requests": 0.5734550204532017,
+      "pct_declared_bots": 0.08738020838280129
+    },
+    "robots": {
+      "label": "Robots d'indexation et outils automatiques",
+      "description": "Pr\u00e9sents tout au long des cinq jours, \u00e0 un rythme r\u00e9gulier, sans images ni page d'origine. La plupart se d\u00e9clarent comme robots (Google, Bing\u2026).",
+      "clients": 776,
+      "pct_requests": 8.716487660648548,
+      "pct_declared_bots": 83.21383680986892
+    },
+    "appels_images": {
+      "label": "Appels directs d'images",
+      "description": "Ils ne demandent que des images, avec des param\u00e8tres et sans page d'origine : probablement une application mobile ou des images affich\u00e9es sur d'autres sites.",
+      "clients": 1642,
+      "pct_requests": 0.6006318196524685,
+      "pct_declared_bots": 8.124017779951883
+    }
+  }
+}
