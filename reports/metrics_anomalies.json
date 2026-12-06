@@ -1,0 +1,14 @@
+{
+  "threshold_top1pct": 0.6364376633376184,
+  "n_flagged": 846,
+  "declared_bots_all": 0.011159164203569747,
+  "declared_bots_flagged": 0.6239261524620748,
+  "alert_minutes": 101,
+  "alert_episodes": 7,
+  "longest_episode": {
+    "d\u00e9but": "2019-01-26 18:22:00",
+    "fin": "2019-01-26 19:55:00",
+    "minutes": "94",
+    "erreurs_5xx": "11197"
+  }
+}
